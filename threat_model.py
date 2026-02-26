@@ -12,7 +12,7 @@ from openai import OpenAI
 
 from utils import create_reasoning_system_prompt, process_groq_response
 
-
+from org_context import ORG_CONTEXT
 # Function to convert JSON to Markdown for display.
 def json_to_markdown(threat_model, improvement_suggestions):
     markdown_output = "## Threat Model\n\n"
@@ -244,6 +244,11 @@ def create_threat_model_prompt(
     is_agentic = app_type == "Agentic AI application"
     # Agentic apps also get LLM risks
     include_llm_risks = is_genai or is_agentic
+    try:
+        from org_context import ORG_CONTEXT
+        full_app_input = f"{ORG_CONTEXT}\n\nUser input: {app_input}"
+    except ImportError:
+        full_app_input = app_input  # Fallback
 
     # Base prompt
     prompt = """Act as a cyber security expert with more than 20 years experience of using the STRIDE threat modelling methodology to produce comprehensive threat models for a wide range of applications. Your task is to analyze the provided code summary, README content, and application description to produce a list of specific threats for the application.
@@ -329,7 +334,7 @@ SENSITIVE DATA: {sensitive_data}
 
     prompt += f"""
 CODE SUMMARY, README CONTENT, AND APPLICATION DESCRIPTION:
-{app_input}
+{full_app_input}
 
 """
 
