@@ -1,5 +1,5 @@
 # Specify the base image with SHA256 for reproducibility and security
-FROM python:3.12-slim@sha256:d86b4c74b936c438cd4cc3a9f7256b9a7c27ad68c7caf8c205e18d9845af0164
+FROM python:3.14-slim@sha256:9006fc63e3eaedc00ebc81193c99528575a2f9b9e3fb36d95e94814c23f31f47
 
 # Turns off buffering for easier container logging and updating pip as root
 ENV PYTHONUNBUFFERED=1
