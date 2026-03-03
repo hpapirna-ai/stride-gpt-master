@@ -620,8 +620,7 @@ def get_threat_model(api_key, model_name, prompt):
 
 
 # Function to get threat model from the Google response.
-def get_threat_model_google(google_api_key, google_model, prompt, temperature: float = 0.1,
-    top_p: float = 0.9):
+def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.1, top_p=0.9):
     # Create a client with the Google API key
     client = google_genai.Client(api_key=google_api_key)
 
