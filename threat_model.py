@@ -645,9 +645,9 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
     try:
         from google.genai import types as google_types
 
-        # Universal config: Works for ALL Gemini (2.5/3 preview) with temp/top_p
+        # FIXED: text/plain safe for Gemini 3 preview + temp/top_p
         config = google_types.GenerateContentConfig(
-            response_mime_type="application/json",
+            response_mime_type="text/plain",  # CHANGED: Preview-compatible
             temperature=temperature,
             top_p=top_p,
             safety_settings=safety_settings,
@@ -661,11 +661,13 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
             st.error("API returned None response - invalid model/API key?")
             return None
 
-        # Extract text content safely
+        # Safe extraction (handles Gemini 3 structure)
         text_content = []
-        for candidate in getattr(response, 'candidates', []):
-            if candidate and candidate.content and candidate.content.parts:
-                for part in candidate.content.parts:
+        candidates = getattr(response, 'candidates', [])
+        for candidate in candidates:
+            if candidate and hasattr(candidate, 'content') and candidate.content:
+                parts = getattr(candidate.content, 'parts', [])
+                for part in parts:
                     if hasattr(part, 'text') and part.text:
                         text_content.append(part.text)
 
@@ -673,6 +675,7 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
 
         if not response_text.strip():
             st.warning("Empty text response - check prompt/model")
+            return None
 
     except Exception as e:
         st.error(f"Google AI error: {str(e)}")
@@ -683,7 +686,7 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
         return response_content
     except json.JSONDecodeError as e:
         st.error(f"JSON parse failed: {e}")
-        st.info(f"Raw: {response_text[:300]}...")
+        st.info(f"Raw response: {response_text[:300]}...")
         return None
 
 # Function to get threat model from the Mistral response.
