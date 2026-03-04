@@ -620,9 +620,11 @@ def get_threat_model(api_key, model_name, prompt):
 
 
 # Function to get threat model from the Google response.
-def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.3, top_p=0.9):
+def get_threat_model_google(google_api_key, google_model, prompt, temperature=1.0, top_p=0.95):  # ADDED: temperature, top_p
+    # Create a client with the Google API key
     client = google_genai.Client(api_key=google_api_key)
 
+    # Set up safety settings to allow security content
     safety_settings = [
         google_genai.types.SafetySetting(
             category=google_genai.types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
@@ -642,52 +644,59 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
         ),
     ]
 
+    # Check if we're using a Gemini 2.5+ model (which supports thinking capabilities)
+    is_gemini_thinking = "gemini-2.5" in google_model.lower() or "gemini-3" in google_model.lower()
+    is_gemini_25 = "gemini-2.5" in google_model.lower()  # ADDED: Separate check for 2.5 (supports temp/top_p)
+
     try:
         from google.genai import types as google_types
 
-        # FIXED: text/plain safe for Gemini 3 preview + temp/top_p
-        config = google_types.GenerateContentConfig(
-            response_mime_type="text/plain",  # CHANGED: Preview-compatible
-            temperature=temperature,
-            top_p=top_p,
-            safety_settings=safety_settings,
-        )
+        if is_gemini_thinking:
+            config = google_types.GenerateContentConfig(
+                response_mime_type="application/json",
+                safety_settings=safety_settings,
+                thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
+                **({"temperature": temperature, "top_p": top_p} if is_gemini_25 else {}),  # ADDED: Only for 2.5
+            )
+        else:
+            config = google_types.GenerateContentConfig(
+                response_mime_type="application/json", safety_settings=safety_settings
+            )
 
+        # Generate content using the configured settings
         response = client.models.generate_content(
             model=google_model, contents=prompt, config=config
         )
 
-        if response is None:
-            st.error("API returned None response - invalid model/API key?")
-            return None
-
-        # Safe extraction (handles Gemini 3 structure)
+        # Extract text and thinking content from response parts
         text_content = []
-        candidates = getattr(response, 'candidates', [])
-        for candidate in candidates:
-            if candidate and hasattr(candidate, 'content') and candidate.content:
-                parts = getattr(candidate.content, 'parts', [])
-                for part in parts:
-                    if hasattr(part, 'text') and part.text:
+        thinking_content = []
+        for candidate in getattr(response, "candidates", []):
+            content = getattr(candidate, "content", None)
+            if content and hasattr(content, "parts"):
+                for part in content.parts:
+                    if hasattr(part, "thought") and part.thought:
+                        thinking_content.append(str(part.thought))
+                    elif hasattr(part, "text") and part.text:
                         text_content.append(part.text)
+        if thinking_content:
+            joined_thinking = "\n\n".join(thinking_content)
+            st.session_state["last_thinking_content"] = joined_thinking
 
-        response_text = ''.join(text_content)
-
-        if not response_text.strip():
-            st.warning("Empty text response - check prompt/model")
-            return None
+        response_text = "".join(text_content)
 
     except Exception as e:
-        st.error(f"Google AI error: {str(e)}")
+        st.error(f"Error generating content with Google AI: {e!s}")
         return None
 
     try:
+        # Parse the response text as JSON
         response_content = json.loads(response_text)
-        return response_content
-    except json.JSONDecodeError as e:
-        st.error(f"JSON parse failed: {e}")
-        st.info(f"Raw response: {response_text[:300]}...")
+    except json.JSONDecodeError:
+        st.error("Failed to parse JSON response from Google AI")
         return None
+
+    return response_content
 
 # Function to get threat model from the Mistral response.
 def get_threat_model_mistral(mistral_api_key, mistral_model, prompt):
