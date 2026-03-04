@@ -645,26 +645,40 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
     ]
 
     # Check if we're using a Gemini 2.5+ model (which supports thinking capabilities)
-    is_gemini_thinking = "gemini-2.5" in google_model.lower() or "gemini-3" in google_model.lower()
+    is_gemini_25 = "2.5" in google_model.lower()
+    is_gemini_3 = "3" in google_model.lower() and "gemini-3" in google_model.lower()
 
     try:
         from google.genai import types as google_types
 
-        if is_gemini_thinking:
-            config = google_types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=temperature,      # FIXED: Direct param
-                top_p=top_p,                  # FIXED: Direct param
-                safety_settings=safety_settings,
-                thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
-            )
+        if is_gemini_3:
+        # FIXED: Gemini 3 uses thinking_level (string), not budget
+           config = google_types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=temperature,
+            top_p=top_p,
+            safety_settings=safety_settings,
+            thinking_config=google_types.ThinkingConfig(
+                thinking_level="high"  # or "medium"/"low"/"minimal" - no budget
+            ),
+        )
+        elif is_gemini_25:
+        # Original 2.5: Use thinking_budget
+          config = google_types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=temperature,
+            top_p=top_p,
+            safety_settings=safety_settings,
+            thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
+        )
         else:
-            config = google_types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=temperature,      # FIXED: Direct param
-                top_p=top_p,                  # FIXED: Direct param
-                safety_settings=safety_settings
-            )
+        # Non-thinking models
+           config = google_types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=temperature,
+            top_p=top_p,
+            safety_settings=safety_settings
+        )
 
         # Generate content using the configured settings
         response = client.models.generate_content(
