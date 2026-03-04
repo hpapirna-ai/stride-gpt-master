@@ -620,7 +620,7 @@ def get_threat_model(api_key, model_name, prompt):
 
 
 # Function to get threat model from the Google response.
-def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.1, top_p=0.9):
+def get_threat_model_google(google_api_key, google_model, prompt, temperature=1.0, top_p=0.95):
     # Create a client with the Google API key
     client = google_genai.Client(api_key=google_api_key)
 
@@ -650,19 +650,22 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
     try:
         from google.genai import types as google_types
 
+        base_config = google_types.GenerationConfig(
+            temperature=temperature,
+            top_p=top_p,
+            response_mime_type="application/json",
+        )
+
         if is_gemini_thinking:
             config = google_types.GenerateContentConfig(
-                response_mime_type="application/json",
+                generation_config=base_config,
                 safety_settings=safety_settings,
                 thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
-                temperature=temperature,
-                top_p=top_p,
             )
         else:
             config = google_types.GenerateContentConfig(
-                response_mime_type="application/json", safety_settings=safety_settings,
-                temperature=temperature,
-                top_p=top_p
+                generation_config=base_config,
+                safety_settings=safety_settings
             )
 
         # Generate content using the configured settings
