@@ -650,21 +650,19 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=0.
     try:
         from google.genai import types as google_types
 
-        base_config = google_types.GenerationConfig(
-            temperature=temperature,
-            top_p=top_p,
-            response_mime_type="application/json",
-        )
-
         if is_gemini_thinking:
             config = google_types.GenerateContentConfig(
-                generation_config=base_config,
+                response_mime_type="application/json",
+                temperature=temperature,      # FIXED: Direct param
+                top_p=top_p,                  # FIXED: Direct param
                 safety_settings=safety_settings,
                 thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
             )
         else:
             config = google_types.GenerateContentConfig(
-                generation_config=base_config,
+                response_mime_type="application/json",
+                temperature=temperature,      # FIXED: Direct param
+                top_p=top_p,                  # FIXED: Direct param
                 safety_settings=safety_settings
             )
 
