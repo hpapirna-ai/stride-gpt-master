@@ -655,7 +655,7 @@ def get_threat_model_google(google_api_key, google_model, prompt, temperature=1.
             config = google_types.GenerateContentConfig(
                 response_mime_type="application/json",
                 safety_settings=safety_settings,
-                thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
+                thinking_config=google_types.ThinkingConfig(thinking_budget=4096),
                 **({"temperature": temperature, "top_p": top_p} if is_gemini_25 else {}),  # ADDED: Only for 2.5
             )
         else:
