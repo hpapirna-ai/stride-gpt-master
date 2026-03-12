@@ -1354,7 +1354,7 @@ understanding possible vulnerabilities and attack vectors. Use this tab to gener
                         )
                     elif model_provider == "Google AI API":
                         model_output = get_threat_model_google(
-                            google_api_key, google_model, threat_model_prompt
+                            google_api_key, google_model, threat_model_prompt, temperature=0.3, top_p=0.9
                         )
                     elif model_provider == "Mistral API":
                         model_output = get_threat_model_mistral(

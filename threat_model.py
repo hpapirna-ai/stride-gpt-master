@@ -12,7 +12,7 @@ from openai import OpenAI
 
 from utils import create_reasoning_system_prompt, process_groq_response
 
-
+from org_context import ORG_CONTEXT
 # Function to convert JSON to Markdown for display.
 def json_to_markdown(threat_model, improvement_suggestions):
     markdown_output = "## Threat Model\n\n"
@@ -244,6 +244,11 @@ def create_threat_model_prompt(
     is_agentic = app_type == "Agentic AI application"
     # Agentic apps also get LLM risks
     include_llm_risks = is_genai or is_agentic
+    try:
+        from org_context import ORG_CONTEXT
+        full_app_input = f"{ORG_CONTEXT}\n\nUser input: {app_input}"
+    except ImportError:
+        full_app_input = app_input  # Fallback
 
     # Base prompt
     prompt = """Act as a cyber security expert with more than 20 years experience of using the STRIDE threat modelling methodology to produce comprehensive threat models for a wide range of applications. Your task is to analyze the provided code summary, README content, and application description to produce a list of specific threats for the application.
@@ -329,7 +334,7 @@ SENSITIVE DATA: {sensitive_data}
 
     prompt += f"""
 CODE SUMMARY, README CONTENT, AND APPLICATION DESCRIPTION:
-{app_input}
+{full_app_input}
 
 """
 
@@ -615,7 +620,7 @@ def get_threat_model(api_key, model_name, prompt):
 
 
 # Function to get threat model from the Google response.
-def get_threat_model_google(google_api_key, google_model, prompt):
+def get_threat_model_google(google_api_key, google_model, prompt, temperature=1.0, top_p=0.95):  # ADDED: temperature, top_p
     # Create a client with the Google API key
     client = google_genai.Client(api_key=google_api_key)
 
@@ -641,6 +646,7 @@ def get_threat_model_google(google_api_key, google_model, prompt):
 
     # Check if we're using a Gemini 2.5+ model (which supports thinking capabilities)
     is_gemini_thinking = "gemini-2.5" in google_model.lower() or "gemini-3" in google_model.lower()
+    is_gemini_25 = "gemini-2.5" in google_model.lower()  # ADDED: Separate check for 2.5 (supports temp/top_p)
 
     try:
         from google.genai import types as google_types
@@ -649,7 +655,8 @@ def get_threat_model_google(google_api_key, google_model, prompt):
             config = google_types.GenerateContentConfig(
                 response_mime_type="application/json",
                 safety_settings=safety_settings,
-                thinking_config=google_types.ThinkingConfig(thinking_budget=1024),
+                thinking_config=google_types.ThinkingConfig(thinking_budget=4096),
+                **({"temperature": temperature, "top_p": top_p} if is_gemini_25 else {}),  # ADDED: Only for 2.5
             )
         else:
             config = google_types.GenerateContentConfig(
@@ -690,7 +697,6 @@ def get_threat_model_google(google_api_key, google_model, prompt):
         return None
 
     return response_content
-
 
 # Function to get threat model from the Mistral response.
 def get_threat_model_mistral(mistral_api_key, mistral_model, prompt):
