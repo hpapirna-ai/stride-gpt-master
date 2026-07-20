@@ -1,6 +1,6 @@
 anthropic
 google-genai
-mistralai>=1.0.0
+mistralai>=2.7.0
 openai
 pyGithub
 streamlit>=1.40
